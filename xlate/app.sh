@@ -80,6 +80,16 @@ plutil -remove LSRequiresNativeExecution "$APP/Contents/Info.plist" 2>/dev/null 
 rm -f "$APP/Contents/MacOS/$EXE"
 cp "$OUT/$EXE" "$APP/Contents/MacOS/$EXE"
 sh xlate/movies.sh "$APP"
+# Chess's PowerPC engines, replaced by native builds (xlate/engines.sh)
+for e in dreamer gnuchess; do
+	if [ -f "$APP/Contents/Resources/$e" ]; then
+		if [ -x build/engines/$e ]; then
+			cp build/engines/$e "$APP/Contents/Resources/$e"
+		else
+			echo "warning: build/engines/$e is missing (run xlate/engines.sh): the game has no chess engine" >&2
+		fi
+	fi
+done
 # the original 32-bit frameworks, translated above, become empty Universal 2 stubs
 sh xlate/stub_i386.sh "$APP" > /dev/null
 echo "$APP"
