@@ -830,7 +830,7 @@ static void sh_MenuSelect(PPC *c)
 		// the app has adjusted its menus by now (as for a real click): a choice they do not offer cannot be made
 		if (!menu_item_enabled(menu_get_handle((int16_t)(d >> 16)), (int)(d & 0xffff))) {
 			ppc_log("menu: %d %d is not available", (int16_t)(d >> 16), (int)(d & 0xffff));
-			if (getenv("PPC_DBG_MENU"))
+			if (getenv("XL_DBG_MENU"))
 				menu_dump();
 			RET(0);
 			return;

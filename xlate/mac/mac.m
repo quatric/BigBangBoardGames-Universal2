@@ -17,12 +17,24 @@ void mac_register(const ShimDef *d, int n)
 			capshims = capshims ? capshims * 2 : 512;
 			shims = realloc(shims, capshims * sizeof *shims);
 		}
-		shims[nshims++] = (Entry){d[i].name, d[i].fn};
+		const char *n = d[i].name;
+		if (n[0] != '_') {   // a table entry spelled without the C prefix
+			char *u = malloc(strlen(n) + 2);
+			u[0] = '_';
+			strcpy(u + 1, n);
+			n = u;
+		}
+		shims[nshims++] = (Entry){n, d[i].fn};
 	}
 }
 
 Shim mac_shim(const char *name)
 {
+	char u[256];
+	if (name[0] != '_') {   // a Toolbox name as the shims call it
+		snprintf(u, sizeof u, "_%s", name);
+		name = u;
+	}
 	for (size_t i = 0; i < nshims; i++)
 		if (!strcmp(shims[i].name, name))
 			return shims[i].fn;
@@ -88,12 +100,23 @@ XLShim xl_find_mac_shim(const char *name)
 	return f ? tramp_for(f) : NULL;
 }
 
+// a shim called from another: its arguments in a frame below the caller's
 uint32_t mac_shim_call(const char *name, int n, const uint32_t *args)
 {
 	Shim f = mac_shim(name);
 	if (!f)
 		xl_die("SHIM_CALL: no shim %s", name);
-	return xl_guest_call(xl_thunk_for(name), n, args);
+	XLCPU *c = xl_cpu();
+	uint32_t save = c->r[ESP];
+	uint32_t sp = ((save - 64 - 4 * (uint32_t)(n + 1)) & ~15u);
+	*(uint32_t *)GP(sp) = 0;   // the return address
+	for (int i = 0; i < n; i++)
+		*(uint32_t *)GP(sp + 4 + 4 * i) = args[i];
+	c->r[ESP] = sp;
+	c->r[EAX] = 0;
+	f(c);
+	c->r[ESP] = save;
+	return c->r[EAX];
 }
 
 // host procedures given to the guest: a made-up import name per procedure

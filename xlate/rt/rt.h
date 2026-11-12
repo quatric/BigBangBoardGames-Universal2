@@ -84,6 +84,7 @@ void xl_longjmp(XLCPU *c, uint32_t buf, int val);
 void xl_backtrace(XLCPU *c);
 const char *xl_thunk_name(uint32_t a);
 // call a guest function from host code: args are 32-bit words pushed right to left
+XLCPU *xl_cpu(void);                           // this thread's guest CPU
 uint32_t xl_guest_call(uint32_t fn, int n, const uint32_t *args);
 uint64_t xl_guest_call64(uint32_t fn, int n, const uint32_t *args);
 double xl_guest_callf(uint32_t fn, int n, const uint32_t *args);

@@ -65,7 +65,7 @@ for ARCH in $ARCHS; do
 		[ -f $d/blob.S.$ARCH.o ] && [ $d/blob.S.$ARCH.o -nt $d/image.bin ] || $CC -c $d/blob.S -o $d/blob.S.$ARCH.o
 	done
 	compile_rt xlate/rt build/rt/$ARCH
-	compile_rt xlate/mac build/mac/$ARCH -Ixlate/rt
+	XL_ARC_FILES="ae.m nav.m movie.m" compile_rt xlate/mac build/mac/$ARCH -Ixlate/rt
 	$CC -o "$OUT/$EXE.$ARCH" build/rt/$ARCH/*.o build/mac/$ARCH/*.o $OUT/x/*/*.$ARCH.o -lffi $XL_LIBS -Wl,-w
 done
 merge "$OUT/$EXE"
@@ -79,6 +79,7 @@ plutil -remove LSArchitecturePriority "$APP/Contents/Info.plist" 2>/dev/null || 
 plutil -remove LSRequiresNativeExecution "$APP/Contents/Info.plist" 2>/dev/null || true
 rm -f "$APP/Contents/MacOS/$EXE"
 cp "$OUT/$EXE" "$APP/Contents/MacOS/$EXE"
+sh xlate/movies.sh "$APP"
 # the original 32-bit frameworks, translated above, become empty Universal 2 stubs
 sh xlate/stub_i386.sh "$APP" > /dev/null
 echo "$APP"

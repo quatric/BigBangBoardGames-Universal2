@@ -27,7 +27,7 @@ enum { TAG_MOVIE = 'MooV', TAG_TRACK = 'trak', TAG_MEDIA = 'mdia', TAG_MFILE = '
 
 static int32_t movies_error;
 static int dbg = -1;
-#define MLOG(...) do { if (dbg < 0) dbg = getenv("PPC_DBG_MOVIE") != NULL; if (dbg) ppc_log(__VA_ARGS__); } while (0)
+#define MLOG(...) do { if (dbg < 0) dbg = getenv("XL_DBG_MOVIE") != NULL; if (dbg) ppc_log(__VA_ARGS__); } while (0)
 
 @interface KPMovie : NSObject {
 @public
@@ -50,6 +50,8 @@ static int dbg = -1;
 	NSString *path;              // CreateMovieFile's file
 	uint32_t uncover, cover, cover_ref;   // SetMovieCoverProcs
 	int in_uncover;
+	uint32_t done_proc, done_ref;   // SetMovieDrawingCompleteProc
+	NSString *file;                 // the movie file it was opened from
 }
 @end
 @implementation KPMovie
@@ -240,6 +242,7 @@ static KPMovie *mov_open(NSString *path)
 	if (ppc_verbose)
 		ppc_log("movie %s: %dx%d %.2fs scale %d fps %.1f tracks %d", path.lastPathComponent.UTF8String, m->natw, m->nath,
 			CMTimeGetSeconds(d), m->scale, m->fps, i);
+	m->file = [path copy];
 	return m;
 }
 
@@ -327,7 +330,7 @@ static void blit(Port *p, QRect box, const uint8_t *src, int w, int h, size_t st
 		uint32_t *o = PIXP(p, x0, y);
 		for (int x = x0; x < x1; x++) {
 			uint32_t v = row[(x - box.left) * w / bw];   // B G R A in memory: A R G B as a host word
-			o[x - x0] = __builtin_bswap32(v) | 0xff;          // bytes A R G B
+			o[x - x0] = __builtin_bswap32(v);                 // bytes A R G B (a sprite's alpha kept)
 		}
 	}
 	if (p->shadow) {
@@ -375,7 +378,17 @@ static void mem_draw(KPMovie *m, Port *p, double s);
 static double trk_end(KPTrack *k);
 static void mov_uncover(KPMovie *m);
 
+static void mov_draw1(KPMovie *m, int force);
+// a frame drawn: the movie's drawing-complete procedure (theMovie, refCon)
 static void mov_draw(KPMovie *m, int force)
+{
+	double before = m->drawn;
+	mov_draw1(m, force);
+	if (m->done_proc && m->drawn != before)
+		ppc_cb2(m->done_proc, m->tok, m->done_ref);
+}
+
+static void mov_draw1(KPMovie *m, int force)
 {
 	Port *p = PORT(m->gworld);
 	if (!p || !m->active || !m->natw)
@@ -614,6 +627,15 @@ static void sh_SetMovieTime(PPC *c)
 	}
 }
 static void sh_GoToBeginningOfMovie(PPC *c) { KPMovie *m = MOV(A(0)); if (m) mov_seek(m, 0); }
+static void sh_GoToEndOfMovie(PPC *c) { KPMovie *m = MOV(A(0)); if (m) mov_seek(m, (double)m->dur / m->scale); }
+// UpdateMovie(movie): draw it at the next MoviesTask
+static void sh_UpdateMovie(PPC *c)
+{
+	KPMovie *m = MOV(A(0));
+	if (m)
+		m->need_draw = 1;
+	RET(m ? 0 : invalidMovie);
+}
 static void sh_SetMoviePosterTime(PPC *c) { (void)c; }
 
 static void sh_StartMovie(PPC *c)
@@ -1607,7 +1629,7 @@ static void sh_FlattenMovieData(PPC *c)
 	RET(n ? n->tok : 0);
 }
 
-#define NOMAKE(name, ret) static void sh_##name(PPC *c) { movies_error = unimpErr; if (getenv("PPC_DBG_MOVIE")) ppc_log(#name); RET(ret); }
+#define NOMAKE(name, ret) static void sh_##name(PPC *c) { movies_error = unimpErr; if (getenv("XL_DBG_MOVIE")) ppc_log(#name); RET(ret); }
 // AddTrackReference(track, Track refTrack, OSType refType, long *addedIndex): an effect's source
 static void sh_AddTrackReference(PPC *c)
 {
@@ -1644,9 +1666,47 @@ static uint32_t fmt_depth(uint32_t f)
 }
 // QTNewGWorld(GWorldPtr *, OSType pixelFormat, const Rect *, CTabHandle, GDHandle, GWorldFlags)
 static void sh_QTNewGWorld(PPC *c) { MLOG("QTNewGWorld fmt %08x", A(1)); RET(SHIM_CALL("NewGWorld", A(0), fmt_depth(A(1)), A(2), A(3), A(4), A(5))); }
+// PutMovieIntoHandle(movie, Handle): the handle names the movie (a token),
+// enough for NewMovieFromHandle to make a copy
+static void sh_PutMovieIntoHandle(PPC *c)
+{
+	KPMovie *m = MOV(A(0));
+	if (!m || HSetSize(A(1), 8)) {
+		RET(invalidMovie);
+		return;
+	}
+	ST32(HP(A(1)), 'XLmv');
+	ST32(HP(A(1)) + 4, m->tok);
+	RET(0);
+}
+// NewMovieFromHandle(Movie *, Handle, flags, Boolean *dataRefWasChanged)
+static void sh_NewMovieFromHandle(PPC *c)
+{
+	KPMovie *src = HSize(A(1)) >= 8 && LD32(HP(A(1))) == 'XLmv' ? MOV(LD32(HP(A(1)) + 4)) : nil;
+	KPMovie *m = !src ? nil : src->file ? mov_open(src->file) : mov_clone(src);
+	if (A(3))
+		ST8(A(3), 0);
+	ST32(A(0), m ? m->tok : 0);
+	movies_error = m ? 0 : invalidMovie;
+	RET(movies_error);
+}
+
+// SetMovieDrawingCompleteProc(movie, flags, proc, refCon)
+static void sh_SetMovieDrawingCompleteProc(PPC *c)
+{
+	KPMovie *m = MOV(A(0));
+	if (m) {
+		m->done_proc = A(2);
+		m->done_ref = A(3);
+	}
+}
+// SetMovieMatrix(movie, const MatrixRecord *): the box is what places the movie
+static void sh_SetMovieMatrix(PPC *c) { (void)c; }
+
 // QTNewGWorldFromPtr(GWorldPtr *, OSType, const Rect *, CTabHandle, GDHandle, GWorldFlags, void *baseAddr, long rowBytes)
 static void sh_QTNewGWorldFromPtr(PPC *c)
 {
+	MLOG("QTNewGWorldFromPtr fmt %08x base %08x rowBytes %d", A(1), A(6), A(7));
 	RET(SHIM_CALL("NewGWorldFromPtr", A(0), fmt_depth(A(1)), A(2), A(3), A(4), A(5), A(6), A(7)));
 }
 static void sh_QTGetPixMapHandleRowBytes(PPC *c) { RET(is_handle(A(0)) ? LD16(HP(A(0)) + 4) & 0x3fff : 0); }
@@ -1830,7 +1890,7 @@ static uint32_t compress(uint32_t pmh, QRect r, uint32_t q, uint32_t ctype, uint
 	if (!px)
 		return (uint32_t)-50;
 	NSData *d;
-	if (getenv("PPC_DBG_ICM")) {
+	if (getenv("XL_DBG_ICM")) {
 		int a0 = 0, a255 = 0;
 		for (size_t i = 0; i < (size_t)w * h; i++) {
 			uint32_t a = ((uint32_t *)px)[i] >> 24;
@@ -1855,7 +1915,7 @@ static uint32_t compress(uint32_t pmh, QRect r, uint32_t q, uint32_t ctype, uint
 	free(px);
 	memcpy(G(data), d.bytes, d.length);
 	put_desc(desc, ctype, w, h, (uint32_t)d.length, q);
-	if (getenv("PPC_DBG_ICM"))
+	if (getenv("XL_DBG_ICM"))
 		ppc_log("compress %dx%d '%c%c%c%c' -> %lu bytes", w, h, ctype >> 24, ctype >> 16, ctype >> 8, ctype, (unsigned long)d.length);
 	return 0;
 }
@@ -1876,7 +1936,7 @@ static uint32_t decompress(uint32_t data, uint32_t desc, uint32_t pmh, QRect dst
 	Port *p = port_of_bits(HP(pmh));
 	if (!p)
 		return (uint32_t)-50;
-	if (getenv("PPC_DBG_ICM"))
+	if (getenv("XL_DBG_ICM"))
 		ppc_log("decompress '%c%c%c%c' %dx%d %u bytes -> %d,%d,%d,%d", ctype >> 24, ctype >> 16, ctype >> 8, ctype, w, h, size,
 			dst.top, dst.left, dst.bottom, dst.right);
 	if (ctype == 'raw ') {
@@ -1978,7 +2038,7 @@ static const ShimDef movie_shims[] = {
 	S(InsertMediaIntoTrack), S(InsertTrackSegment), S(DeleteTrackSegment), S(ScaleTrackSegment), S(InsertMovieSegment),
 	S(AddMovieResource), S(PutMovieIntoDataFork), S(FlattenMovie), S(FlattenMovieData), S(CopyTrackSettings),
 	S(AddTrackReference), S(SetMediaInputMap), S(MediaTrackReferencesChanged),
-	S(QTNewGWorld), S(QTNewGWorldFromPtr), S(QTGetPixMapHandleRowBytes), S(GetGWorldDevice), S(UpdateGWorld),
+	S(QTNewGWorld), S(QTNewGWorldFromPtr), S(SetMovieDrawingCompleteProc), S(SetMovieMatrix), S(PutMovieIntoHandle), S(NewMovieFromHandle), S(GoToEndOfMovie), S(UpdateMovie), S(QTGetPixMapHandleRowBytes), S(GetGWorldDevice), S(UpdateGWorld),
 	S(GetPixelsState), S(SetPixelsState), S(SetIdentityMatrix), S(TranslateMatrix), S(ScaleMatrix), S(RectMatrix),
 	S(GetMaxCompressionSize), S(CompressImage), S(FCompressImage), S(DecompressImage), S(FDecompressImage),
 };

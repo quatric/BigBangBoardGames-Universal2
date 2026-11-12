@@ -52,7 +52,7 @@ static void sh_PMSessionPageSetupDialog(PPC *c)
 {
 	// (session, pageFormat, Boolean *accepted)
 	PageFormat *f = PF(A(1));
-	if (getenv("PPC_SCRIPT")) {   // no native panel in scripted runs: accept the page format as it is
+	if (getenv("XL_SCRIPT")) {   // no native panel in scripted runs: accept the page format as it is
 		ppc_log("print: page setup accepted (scripted run)");
 		if (A(2))
 			ST8(A(2), 1);
@@ -150,10 +150,10 @@ static void end_document(Session *s)
 	CGPDFContextClose(s->cg);
 	CGContextRelease(s->cg);
 	s->cg = NULL;
-	if (s->pages && getenv("PPC_SCRIPT")) {   // no native print panel in scripted runs: PPC_PRINT_PDF gets the pages
+	if (s->pages && getenv("XL_SCRIPT")) {   // no native print panel in scripted runs: PPC_PRINT_PDF gets the pages
 		ppc_log("print: %d page(s) (scripted run)", s->pages);
-		if (getenv("PPC_PRINT_PDF"))
-			[(NSData *)s->pdf writeToFile:@(getenv("PPC_PRINT_PDF")) atomically:YES];
+		if (getenv("XL_PRINT_PDF"))
+			[(NSData *)s->pdf writeToFile:@(getenv("XL_PRINT_PDF")) atomically:YES];
 	} else if (s->pages) {
 		PDFDocument *doc = [[PDFDocument alloc] initWithData:(NSData *)s->pdf];
 		NSPrintInfo *pi = [[NSPrintInfo sharedPrintInfo] copy];

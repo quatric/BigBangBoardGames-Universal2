@@ -136,7 +136,7 @@ static int run_ask(NavD *d, int discard)
 		dont.keyEquivalent = @"d";
 		dont.keyEquivalentModifierMask = NSEventModifierFlagCommand;
 	}
-	if (getenv("PPC_SCRIPT")) {   // no native alerts in scripted runs: answer Cancel
+	if (getenv("XL_SCRIPT")) {   // no native alerts in scripted runs: answer Cancel
 		ppc_log("nav: %s: cancelled (scripted run)", a.messageText.UTF8String);
 		return 1;
 	}
@@ -161,7 +161,7 @@ static void run(NavD *d)
 	d->action = actCancel;
 	// scripted test runs: PPC_NAV_FILE answers open and save dialogs with that path
 	// ('|' separates the answers of successive dialogs; the last one answers the rest)
-	const char *auto_files = getenv("PPC_SCRIPT") ? getenv("PPC_NAV_FILE") : NULL;
+	const char *auto_files = getenv("XL_SCRIPT") ? getenv("XL_NAV_FILE") : NULL;
 	static int nav_asked;
 	char auto_buf[1024];
 	const char *auto_file = NULL;
@@ -183,7 +183,7 @@ static void run(NavD *d)
 		ppc_log("nav: answered with %s", auto_file);
 		return;
 	}
-	if (getenv("PPC_SCRIPT") && d->kind != 2) {   // no native panels in scripted runs: cancel
+	if (getenv("XL_SCRIPT") && d->kind != 2) {   // no native panels in scripted runs: cancel
 		ppc_log("nav: %s panel cancelled (scripted run; PPC_NAV_FILE answers it)", d->kind == 0 ? "open" : "save");
 		return;
 	}
@@ -352,9 +352,9 @@ static void sh_NavDialogRun(PPC *c)
 	callback(d, kNavCBCustomize);
 	callback(d, kNavCBStart);
 	// scripted runs: PPC_NAV_ITEM clicks that custom item (from 1) of the dialogs that have them
-	if (getenv("PPC_SCRIPT") && getenv("PPC_NAV_ITEM") && d->nitems && d->kind == 1) {
-		ppc_log("nav: custom item %d clicked", atoi(getenv("PPC_NAV_ITEM")));
-		nav_item_hit(d, atoi(getenv("PPC_NAV_ITEM")));
+	if (getenv("XL_SCRIPT") && getenv("XL_NAV_ITEM") && d->nitems && d->kind == 1) {
+		ppc_log("nav: custom item %d clicked", atoi(getenv("XL_NAV_ITEM")));
+		nav_item_hit(d, atoi(getenv("XL_NAV_ITEM")));
 	}
 	run(d);
 	callback(d, kNavCBUserAction);

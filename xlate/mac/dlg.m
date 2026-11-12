@@ -44,7 +44,7 @@ static NSString *expand(const uint8_t *s, int n)
 
 static NSInteger run_alert(NSAlert *a)
 {
-	if (getenv("PPC_SCRIPT")) {   // a scripted run has nobody to answer a native alert (and must not put one on the user's screen)
+	if (getenv("XL_SCRIPT")) {   // a scripted run has nobody to answer a native alert (and must not put one on the user's screen)
 		ppc_log("alert: %s | %s", a.messageText.UTF8String, a.informativeText.UTF8String);
 		return NSAlertFirstButtonReturn;
 	}
@@ -110,7 +110,7 @@ static int alert(int16_t id, int kind)
 	}
 	if (!no)
 		[a addButtonWithTitle:@"OK"];
-	if (getenv("PPC_SCRIPT")) {   // a scripted run cannot answer a modal alert: log it and take the default button
+	if (getenv("XL_SCRIPT")) {   // a scripted run cannot answer a modal alert: log it and take the default button
 		ppc_log("alert: %s | %s", a.messageText.UTF8String, a.informativeText.UTF8String);
 		[a release];
 		return no ? buttons[order[0]] : 1;

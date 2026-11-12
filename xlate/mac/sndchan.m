@@ -118,7 +118,7 @@ static Sound *decode_in(uint32_t h);
 static Sound *decode(uint32_t h)
 {
 	Sound *s = decode_in(h);
-	if (s && getenv("PPC_DBG_SND")) {
+	if (s && getenv("XL_DBG_SND")) {
 		float pk = 0;
 		for (int i = 0; i < s->frames * s->chans; i++)
 			pk = fabsf(s->pcm[i]) > pk ? fabsf(s->pcm[i]) : pk;
@@ -324,7 +324,7 @@ static void engine_start(void)
 				float tmp[4096];
 				render(l, tmp, (int)(n > 4096 ? 4096 : n));
 			}
-			if (getenv("PPC_DBG_SND")) {   // the loudest sample of each second of output
+			if (getenv("XL_DBG_SND")) {   // the loudest sample of each second of output
 				static float peak;
 				static long frames;
 				for (AVAudioFrameCount i = 0; i < n; i++) {
@@ -618,7 +618,7 @@ static void sh_SndDoCommand(PPC *c)
 {
 	uint32_t g = A(0), a = A(1);
 	if (dbg < 0)
-		dbg = getenv("PPC_DBG_SND") != NULL;
+		dbg = getenv("XL_DBG_SND") != NULL;
 	if (dbg)
 		ppc_log("snd chan %08x cmd %d p1 %d p2 %08x", g, LD16(a), (int16_t)LD16(a + 2), LD32(a + 4));
 	Chan *ch = chan_of(g);

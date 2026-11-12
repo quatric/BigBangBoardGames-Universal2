@@ -152,7 +152,7 @@ static void sh_DSpContext_SetState(PPC *c)
 {
 	dsp_state = (int)A(1);
 	dsp_active = dsp_state == 0;
-	qd_fullscreen = dsp_active && !getenv("PPC_WINDOWED");
+	qd_fullscreen = dsp_active && !getenv("XL_WINDOWED");
 	ppc_log("DSpContext_SetState %d", dsp_state);
 	RET_OK(c);
 }

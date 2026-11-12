@@ -1,6 +1,7 @@
 // Entry: load the translated images, register their classes, run the guest main.
 #import <AppKit/AppKit.h>
 #include "rt.h"
+#include <signal.h>
 
 void xl_refresh_nsapp(void);
 
@@ -43,6 +44,9 @@ static uint32_t guest_strv(int n, char **v)
 
 int main(int argc, char **argv, char **envp)
 {
+	// a helper program that is gone (a chess engine that cannot run) makes
+	// writes to its pipe fail with EPIPE rather than end the game
+	signal(SIGPIPE, SIG_IGN);
 	@autoreleasepool {
 		xl_load_images();
 		xl_cpu();

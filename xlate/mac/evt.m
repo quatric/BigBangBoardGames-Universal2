@@ -147,7 +147,7 @@ static void watch_app(void)
 	[NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidResignActiveNotification object:nil queue:nil
 		usingBlock:^(NSNotification *n) {
 			(void)n;
-			if (!app_active || getenv("PPC_SCRIPT") || getenv("PPC_STAY_ACTIVE"))   // scripted and test runs stay "in front"
+			if (!app_active || getenv("XL_SCRIPT") || getenv("XL_STAY_ACTIVE"))   // scripted and test runs stay "in front"
 				return;
 			app_active = 0;
 			Ev e = {0};
@@ -186,7 +186,7 @@ int ev_pump(double wait)
 	menu_flush();
 	static int scripted = -1;
 	if (scripted < 0)
-		scripted = getenv("PPC_SCRIPT") != NULL;
+		scripted = getenv("XL_SCRIPT") != NULL;
 	if (scripted) {
 		script_tick();
 		if (wait > 0.03)

@@ -546,7 +546,7 @@ static void sh_FSWrite(PPC *c)
 		return;
 	}
 	uint32_t want = LD32(A(1));
-	if (getenv("PPC_DBG_WRITE")) {
+	if (getenv("XL_DBG_WRITE")) {
 		char b[80] = {0};
 		for (uint32_t i = 0; i < want && i < 24; i++)
 			sprintf(b + strlen(b), "%02x", LD8(A(2) + i));
@@ -1510,7 +1510,7 @@ static void sh_FlushVol(PPC *c) { RET(0); }
 NSString *fs_folder_path(uint32_t type)
 {
 	// a test run (PPC_HOME) keeps preferences, documents and temporary files in a home of its own
-	const char *th = getenv("PPC_HOME");
+	const char *th = getenv("XL_HOME");
 	NSString *home = th ? @(th) : NSHomeDirectory(), *p;
 	switch (type) {
 	case 'pref': p = [home stringByAppendingPathComponent:@"Library/Preferences"]; break;

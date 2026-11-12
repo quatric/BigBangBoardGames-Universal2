@@ -352,7 +352,7 @@ static void sh_DecompressSequenceBeginS(PPC *c)
 	if ((sr.right <= sr.left || sr.bottom <= sr.top) && p)
 		sr = p->portRect;
 	s->dst = mat_rect(A(7), sr);
-	if (getenv("PPC_DBG_FX"))
+	if (getenv("XL_DBG_FX"))
 		ppc_log("DecompressSequenceBeginS '%c%c%c%c' -> port %08x %d,%d,%d,%d", desc ? LD8(desc + 4) : '?', desc ? LD8(desc + 5) : '?',
 			desc ? LD8(desc + 6) : '?', desc ? LD8(desc + 7) : '?', s->port, s->dst.top, s->dst.left, s->dst.bottom, s->dst.right);
 	ST32(A(0), s->tok);
@@ -652,7 +652,7 @@ static void render(Seq *s, const uint8_t *d, uint32_t n, double t)
 	int w = r.right - r.left, h = r.bottom - r.top;
 	if (w <= 0 || h <= 0)
 		return;
-	if (getenv("PPC_DBG_FX"))
+	if (getenv("XL_DBG_FX"))
 		ppc_log("effect '%c%c%c%c' %d at %.2f: A %dx%d B %dx%d -> %dx%d", what >> 24, what >> 16, what >> 8, what, wp, t, A.w, A.h, B.w, B.h, w, h);
 	port_shadow_sync(p, 0);
 	for (int y = r.top; y < r.bottom; y++) {

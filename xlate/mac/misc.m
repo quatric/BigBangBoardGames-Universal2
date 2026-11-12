@@ -526,7 +526,7 @@ static void sh_GetProcessInformation(PPC *c)
 int qd_guest_screen_is_virtual(void);
 static void sh_SetFrontProcess(PPC *c)
 {
-	if (!qd_guest_screen_is_virtual() && !getenv("PPC_HIDDEN"))
+	if (!qd_guest_screen_is_virtual() && !getenv("XL_HIDDEN"))
 		[NSApp activateIgnoringOtherApps:YES];
 	RET(0);
 }

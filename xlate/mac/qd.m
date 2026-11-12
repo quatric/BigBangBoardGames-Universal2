@@ -1722,7 +1722,7 @@ static void sh_NewGWorld(PPC *c)
 		p->shadow_state = 0;
 		pixmap_write(p);
 	}
-	if (getenv("PPC_DBG_COPY")) ppc_log("NewGWorld %08x depth %d rect %d,%d,%d,%d", p->tok, depth, r.top, r.left, r.bottom, r.right);
+	if (getenv("XL_DBG_COPY")) ppc_log("NewGWorld %08x depth %d rect %d,%d,%d,%d", p->tok, depth, r.top, r.left, r.bottom, r.right);
 	ST32(A(0), p->tok);
 	RET(0);
 }
@@ -1753,7 +1753,13 @@ static void sh_SetGWorld(PPC *c)
 		qd_port = p;
 	gworld_cur = p;
 }
-static void sh_GetGWorldPixMap(PPC *c) { Port *p = PORT(A(0)); RET(p ? p->pixmap : 0); }
+static void sh_GetGWorldPixMap(PPC *c)
+{
+	Port *p = PORT(A(0));
+	if (!p)
+		ppc_log("GetGWorldPixMap: %08x is not a port", A(0));
+	RET(p ? p->pixmap : 0);
+}
 static void sh_LockPixels(PPC *c) { RET(1); }
 static void sh_GetPixBaseAddr(PPC *c)
 {
@@ -1794,7 +1800,7 @@ static void sh_NewGWorldFromPtr(PPC *c)
 
 static void sh_CopyBits(PPC *c)
 {
-	if (getenv("PPC_DBG_COPY")) {
+	if (getenv("XL_DBG_COPY")) {
 		Port *sp = port_of_bits(A(0)), *dp = port_of_bits(A(1));
 		QRect sr = RECT(A(2)), dr = RECT(A(3));
 		Rgn *m = A(5) ? RGN(A(5)) : NULL;
@@ -1842,7 +1848,7 @@ static void sh_CopyBits(PPC *c)
 				frames = 0;
 			}
 		}
-		if (getenv("PPC_DBG_SCREEN")) {
+		if (getenv("XL_DBG_SCREEN")) {
 			BM sb;
 			read_bm(A(0), &sb);
 			QRect sr = RECT(A(2));
@@ -1854,7 +1860,7 @@ static void sh_CopyBits(PPC *c)
 			ppc_log("CopyBits to the screen: src depth %d base %08x exposed %d state %d, %d of 1/16 pixels not black; window %08x frame %d,%d",
 				sb.depth, sb.base, sp ? sp->exposed : -1, sp ? sp->shadow_state : -1, nz, w->tok, w->frame.left, w->frame.top);
 		}
-		if (getenv("PPC_DBG_FRAMES")) {
+		if (getenv("XL_DBG_FRAMES")) {
 			QRect sr = RECT(A(2));
 			ppc_log("blit to screen src %d,%d,%d,%d dst %d,%d,%d,%d t %.1f", sr.top, sr.left, sr.bottom, sr.right, dr.top, dr.left, dr.bottom, dr.right, fmod(CFAbsoluteTimeGetCurrent(), 100) * 1000);
 		}
@@ -1897,7 +1903,7 @@ static void sh_CopyMask(PPC *c)
 			rb_row(&rb, y, xs, n);
 	}
 	rb_end(&rb);
-	if (getenv("PPC_DBG_MASK")) {
+	if (getenv("XL_DBG_MASK")) {
 		BM sb;
 		read_bm_live(A(0), &sb);
 		int set = 0, nonwhite = 0;
@@ -1911,7 +1917,7 @@ static void sh_CopyMask(PPC *c)
 		ppc_log("CopyMask: mask depth %d base %08x %d set; src depth %d base %08x %d non-white; rgn %d rects",
 			m.depth, m.base, set, sb.depth, sb.base, nonwhite, g.n);
 	}
-	if (getenv("PPC_DBG_COPY")) {
+	if (getenv("XL_DBG_COPY")) {
 		Port *dp = port_of_bits(A(2));
 		ppc_log("CopyMask -> port %08x dst %d,%d,%d,%d mask %d,%d,%d,%d clip %d,%d,%d,%d rgn %d rects",
 			dp ? dp->tok : 0, dr.top, dr.left, dr.bottom, dr.right, mr.top, mr.left, mr.bottom, mr.right,
@@ -2191,7 +2197,7 @@ static void sh_SeedCFill(PPC *c)
 	QRect sr = rect_sect(RECT(A(2)), s.bounds), dr = RECT(A(3));
 	int sx = (int16_t)A(4), sy = (int16_t)A(5);
 	int w = sr.right - sr.left, h = sr.bottom - sr.top;
-	if (getenv("PPC_DBG_FILL"))
+	if (getenv("XL_DBG_FILL"))
 		ppc_log("SeedCFill src depth %d %d,%d,%d,%d seed %d,%d dst depth %d %d,%d,%d,%d match %08x", s.depth, sr.top, sr.left, sr.bottom,
 			sr.right, sx, sy, d.depth, dr.top, dr.left, dr.bottom, dr.right, A(6));
 	if (w <= 0 || h <= 0 || d.depth != 1)

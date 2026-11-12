@@ -6,6 +6,7 @@
 #import <CoreServices/CoreServices.h>
 #import <Carbon/Carbon.h>
 #include <dirent.h>
+#include <signal.h>
 #include "rt.h"
 #import <OpenGL/OpenGL.h>
 #include <dlfcn.h>
@@ -596,6 +597,32 @@ static void sh_rewinddir(XLCPU *c)
 		rewinddir((DIR *)(uintptr_t)((GDir *)GP(g))->dir);
 	xl_ret(c, 0);
 }
+
+// signal(sig, handler): SIG_DFL (0), SIG_IGN (1) or a guest function, which
+// runs on the thread the signal arrives on. SIGPIPE stays ignored (main.m).
+static uint32_t guest_sig[32];
+static void host_sig(int sig)
+{
+	uint32_t a[] = {(uint32_t)sig};
+	if (sig > 0 && sig < 32 && guest_sig[sig] > 1)
+		xl_guest_call(guest_sig[sig], 1, a);
+}
+static void sh_signal(XLCPU *c)
+{
+	int sig = (int)A(0);
+	uint32_t h = A(1);
+	if (sig <= 0 || sig >= 32) {
+		xl_ret(c, 0xffffffffu);   // SIG_ERR
+		return;
+	}
+	uint32_t old = guest_sig[sig];
+	guest_sig[sig] = h;
+	if (xl_verbose)
+		xl_log("signal %d -> %08x", sig, h);
+	if (sig != SIGPIPE)
+		signal(sig, h == 0 ? SIG_DFL : h == 1 ? SIG_IGN : host_sig);
+	xl_ret(c, old);
+}
 static void sh_stat(XLCPU *c)
 {
 	struct stat s;
@@ -1069,6 +1096,9 @@ static const ShimEnt shims[] = {
 	{"_objc_msgSend", sh_msgSend}, {"_objc_msgSend_stret", sh_msgSend_stret}, {"_objc_msgSend_fpret", sh_msgSend_fpret},
 	{"_objc_msgSendSuper", sh_msgSendSuper}, {"_objc_msgSendSuper_stret", sh_msgSendSuper_stret},
 	{"_objc_exception_try_enter", xl_sh_objc_exception_try_enter},
+	// NS_DURING: an NSHandler2 is a jmp_buf (72 bytes) and the exception, like localExceptionData
+	{"__NSAddHandler2", xl_sh_objc_exception_try_enter}, {"__NSRemoveHandler2", xl_sh_objc_exception_try_exit},
+	{"__NSExceptionObjectFromHandler2", xl_sh_objc_exception_extract},
 	{"_objc_exception_try_exit", xl_sh_objc_exception_try_exit},
 	{"_objc_exception_extract", xl_sh_objc_exception_extract},
 	{"_objc_exception_match", xl_sh_objc_exception_match},
@@ -1087,7 +1117,7 @@ static const ShimEnt shims[] = {
 	{"_CGReleaseAllDisplays", sh_ok}, {"_CGDisplaySwitchToMode", sh_ok}, {"_CGSetDisplayTransferByFormula", sh_ok},
 	{"_CGSetDisplayTransferByTable", sh_ok}, {"_CGDisplayRestoreColorSyncSettings", sh_ok}, {"_SetSystemUIMode", sh_ok},
 	{"_CGDisplayHideCursor", sh_ok}, {"_CGDisplayShowCursor", sh_ok}, {"_CGDisplayIsCaptured", sh_ok}, {"_localtime", sh_localtime},
-	{"_opendir", sh_opendir}, {"_readdir", sh_readdir}, {"_closedir", sh_closedir}, {"_rewinddir", sh_rewinddir},
+	{"_signal", sh_signal}, {"_opendir", sh_opendir}, {"_readdir", sh_readdir}, {"_closedir", sh_closedir}, {"_rewinddir", sh_rewinddir},
 	{"_stat", sh_stat}, {"_lstat", sh_lstat}, {"_fstat", sh_fstat}, {"_statfs", sh_statfs},
 	{"_pthread_mutexattr_init", sh_mutexattr_init}, {"_pthread_mutexattr_settype", sh_mutexattr_settype},
 	{"_pthread_mutexattr_destroy", sh_nop}, {"_pthread_mutex_init", sh_mutex_init},

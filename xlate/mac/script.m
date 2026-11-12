@@ -29,7 +29,7 @@ static QPoint fake_pos = {300, 300};   // a scripted run never reads the real mo
 static void load(void)
 {
 	loaded = 1;
-	const char *s = getenv("PPC_SCRIPT");
+	const char *s = getenv("XL_SCRIPT");
 	if (!s)
 		return;
 	t_start = CFAbsoluteTimeGetCurrent();
@@ -48,7 +48,7 @@ static void load(void)
 
 int script_mouse(QPoint *p)
 {
-	if (!fake && !getenv("PPC_SCRIPT"))
+	if (!fake && !getenv("XL_SCRIPT"))
 		return 0;
 	*p = fake_pos;
 	return 1;

@@ -24,7 +24,7 @@ int qd_guest_screen_is_virtual(void);
 // the virtual display is not an NSScreen: keep AppKit from pulling windows onto the user's own screen
 - (NSRect)constrainFrameRect:(NSRect)r toScreen:(NSScreen *)screen
 {
-	return qd_guest_screen_is_virtual() || getenv("PPC_HIDDEN") ? r : [super constrainFrameRect:r toScreen:screen];
+	return qd_guest_screen_is_virtual() || getenv("XL_HIDDEN") ? r : [super constrainFrameRect:r toScreen:screen];
 }
 - (BOOL)canBecomeKeyWindow { return YES; }
 - (BOOL)canBecomeMainWindow { return YES; }
@@ -35,7 +35,7 @@ int qd_guest_screen_is_virtual(void);
 @implementation XLPanel
 - (NSRect)constrainFrameRect:(NSRect)r toScreen:(NSScreen *)screen
 {
-	return qd_guest_screen_is_virtual() || getenv("PPC_HIDDEN") ? r : [super constrainFrameRect:r toScreen:screen];
+	return qd_guest_screen_is_virtual() || getenv("XL_HIDDEN") ? r : [super constrainFrameRect:r toScreen:screen];
 }
 - (BOOL)canBecomeKeyWindow { return YES; }
 @end
@@ -53,7 +53,7 @@ static XLWinDelegate *delegate;
 - (void)drawRect:(NSRect)dirty
 {
 	(void)dirty;
-	if (getenv("PPC_DBG_FRAMES")) {   // the gap between redraws
+	if (getenv("XL_DBG_FRAMES")) {   // the gap between redraws
 		static double last;
 		double t = CFAbsoluteTimeGetCurrent();
 		if (last)
@@ -139,7 +139,7 @@ static int real_input(void)
 {
 	static int scripted = -1;
 	if (scripted < 0)
-		scripted = getenv("PPC_SCRIPT") != NULL;
+		scripted = getenv("XL_SCRIPT") != NULL;
 	return !scripted;
 }
 - (void)mouse:(NSEvent *)e what:(int)what
@@ -323,7 +323,7 @@ void win_flush(Win *w)
 {
 	if (!w->has_dirty || !w->view)
 		return;
-	if (getenv("PPC_DBG_FRAMES"))
+	if (getenv("XL_DBG_FRAMES"))
 		ppc_log("flush t %.1f", fmod(CFAbsoluteTimeGetCurrent(), 100) * 1000);
 	XLWinView *v = w->view;
 	if (w->scaled) {
@@ -584,9 +584,9 @@ static void wdef_render(Win *w)
 				px[y * wd + x] = v;
 			}
 		w->skirt_pix = px;
-		if (getenv("PPC_DBG_SKIRT")) {
+		if (getenv("XL_DBG_SKIRT")) {
 			char fn[256];
-			snprintf(fn, sizeof fn, "%s/skirt_%08x.raw", getenv("PPC_DBG_SKIRT"), w->tok);
+			snprintf(fn, sizeof fn, "%s/skirt_%08x.raw", getenv("XL_DBG_SKIRT"), w->tok);
 			FILE *f = fopen(fn, "wb");
 			if (f) {
 				fwrite(&wd, 4, 1, f);
@@ -693,7 +693,7 @@ static Win *win_create(int wclass, uint32_t attrs, QRect bounds, const uint8_t *
 		ppc_log("win_create: asked for cocoa content %.0f,%.0f %.0fx%.0f, got window frame %.0f,%.0f %.0fx%.0f", cr.origin.x, cr.origin.y, cr.size.width, cr.size.height,
 			nw.frame.origin.x, nw.frame.origin.y, nw.frame.size.width, nw.frame.size.height);
 	nw.releasedWhenClosed = NO;
-	if (getenv("PPC_HIDDEN")) {   // a test run on the user's screen: nothing to see or click
+	if (getenv("XL_HIDDEN")) {   // a test run on the user's screen: nothing to see or click
 		nw.alphaValue = 0;
 		nw.ignoresMouseEvents = YES;
 		nw.hasShadow = NO;
@@ -704,7 +704,7 @@ static Win *win_create(int wclass, uint32_t attrs, QRect bounds, const uint8_t *
 	if (panel) {
 		nw.level = NSFloatingWindowLevel;
 		((NSPanel *)nw).floatingPanel = YES;
-		((NSPanel *)nw).hidesOnDeactivate = !getenv("PPC_STAY_ACTIVE");   // test runs are never frontmost
+		((NSPanel *)nw).hidesOnDeactivate = !getenv("XL_STAY_ACTIVE");   // test runs are never frontmost
 		((NSPanel *)nw).becomesKeyOnlyIfNeeded = YES;
 	} else if (wclass >= 1 && wclass <= 4)
 		nw.level = NSModalPanelWindowLevel;

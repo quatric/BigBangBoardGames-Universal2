@@ -80,7 +80,7 @@ static void fake_fill(void)
 static int aq_start(void)
 {
 	aq_stop();
-	if (getenv("PPC_FAKE_MIC")) {
+	if (getenv("XL_FAKE_MIC")) {
 		fake_t0 = CFAbsoluteTimeGetCurrent();
 		fake_sent = 0;
 		return 1;
@@ -117,7 +117,7 @@ static int aq_start(void)
 // SPBOpenDevice(ConstStr255Param deviceName, short permission, long *inRefNum)
 static void sh_SPBOpenDevice(PPC *c)
 {
-	if (getenv("PPC_DBG_SND"))
+	if (getenv("XL_DBG_SND"))
 		ppc_log("SPBOpenDevice");
 	in.open = 1;
 	if (A(2))
@@ -137,7 +137,7 @@ static void sh_SPBCloseDevice(PPC *c)
 static void sh_SPBGetDeviceInfo(PPC *c)
 {
 	uint32_t p = A(2);
-	if (getenv("PPC_DBG_SND"))
+	if (getenv("XL_DBG_SND"))
 		ppc_log("SPBGetDeviceInfo '%c%c%c%c'", A(1) >> 24, A(1) >> 16, A(1) >> 8, A(1));
 	switch (A(1)) {
 	case 'srat': ST32(p, (uint32_t)(in.rate * 65536)); break;
@@ -202,7 +202,7 @@ static void sh_SPBSetDeviceInfo(PPC *c)
 	default:
 		break;
 	}
-	if (getenv("PPC_DBG_SND"))
+	if (getenv("XL_DBG_SND"))
 		ppc_log("SPBSetDeviceInfo '%c%c%c%c' %08x", A(1) >> 24, A(1) >> 16, A(1) >> 8, A(1), LD32(p));
 	RET_OK(c);
 }
@@ -229,7 +229,7 @@ static void sh_SPBRecord(PPC *c)
 	in.done = 0;
 	in.stop = 0;
 	ST16(spb + 32, 1);   // in progress
-	if (getenv("PPC_DBG_SND"))
+	if (getenv("XL_DBG_SND"))
 		ppc_log("SPBRecord %u bytes at %.0f Hz %d-bit %d ch async %d", want, in.rate, in.bits, in.channels, A(1) & 0xff);
 	if (!(A(1) & 0xff)) {
 		// synchronous: until the buffer is full
@@ -250,7 +250,7 @@ static void finish(int16_t err)
 	ST32(spb + 4, in.done);
 	ST16(spb + 32, (uint32_t)err);
 	uint32_t done = LD32(spb + 20);
-	if (getenv("PPC_DBG_SND"))
+	if (getenv("XL_DBG_SND"))
 		ppc_log("SPBRecord done: %u bytes, error %d", in.done, err);
 	if (done)
 		ppc_cb1(done, spb);
@@ -263,7 +263,7 @@ void spb_service(void)
 	if (!in.spb || busy)
 		return;
 	busy = 1;
-	if (fake_t0 && getenv("PPC_FAKE_MIC"))
+	if (fake_t0 && getenv("XL_FAKE_MIC"))
 		fake_fill();
 	uint32_t spb = in.spb;
 	pthread_mutex_lock(&in.lock);
@@ -395,7 +395,7 @@ static void sh_NANewNoteChannel(PPC *c)
 	na_chans[ch] = t;
 	if (na_start() && !drums && gm >= 1 && gm <= 128)
 		[na_synth sendProgramChange:(uint8_t)(gm - 1) onChannel:(uint8_t)ch];
-	if (getenv("PPC_DBG_SND"))
+	if (getenv("XL_DBG_SND"))
 		ppc_log("NANewNoteChannel gm %d -> channel %d", gm, ch);
 	ST32(A(2), t);
 	RET_OK(c);

@@ -195,7 +195,7 @@ static void sh_GraphicsImportDraw(PPC *c)
 	if (g->has_dst && (g->dst.left != p->bounds.left || g->dst.top != p->bounds.top || g->dst.right - g->dst.left != g->w ||
 			   g->dst.bottom - g->dst.top != g->h))
 		return RET(gi_draw_scaled(g, p));
-	if (getenv("PPC_DBG_GI"))
+	if (getenv("XL_DBG_GI"))
 		ppc_log("GraphicsImportDraw %dx%d depth %d tga %d -> port %08x %dx%d depth %d ctab %08x", g->w, g->h, g->depth, g->tga,
 			p->tok, pw, ph, p->shadow ? p->sdepth : 32, p->sctab);
 	int w = g->w < pw ? g->w : pw, h = g->h < ph ? g->h : ph;
@@ -300,7 +300,7 @@ static uint32_t gi_draw_scaled(GI *g, Port *p)
 	if (dw <= 0 || dh <= 0)
 		return 0;
 	uint8_t *src = gi_pixels(g);
-	if (getenv("PPC_DBG_GI"))
+	if (getenv("XL_DBG_GI"))
 		ppc_log("GraphicsImportDraw %dx%d -> %d,%d,%d,%d of port %08x", g->w, g->h, r.top, r.left, r.bottom, r.right, p->tok);
 	port_shadow_sync(p, 0);
 	for (int y = r.top; y < r.bottom; y++) {
@@ -455,7 +455,7 @@ static void sh_GraphicsExportDoExport(PPC *c)
 	if (![out writeToFile:@(e->path) atomically:YES])
 		return RET((uint32_t)-36);   // ioErr
 	fs_set_type(e->path, type == 'BMPf' ? 'BMPf' : type, 'ogle');
-	if (getenv("PPC_DBG_GI"))
+	if (getenv("XL_DBG_GI"))
 		ppc_log("GraphicsExportDoExport '%c%c%c%c' %dx%d -> %s (%lu bytes)", type >> 24, type >> 16, type >> 8, type, w, h, e->path,
 			(unsigned long)out.length);
 	if (A(1))
