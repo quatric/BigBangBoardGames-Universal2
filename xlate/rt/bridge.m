@@ -702,23 +702,33 @@ void *xl_resolve_import(const char *name)
 	return b;
 }
 
-// The games load their 3D models while no OpenGL context is current on the
-// calling thread (Thread Manager threads, which were cooperative, and the
-// main thread between frames). Their textures got no names. A GL call made
-// without a context uses the one most recently current on any thread.
-static CGLContextObj last_gl_context;
+// Modern AppKit draws an OpenGL view in its layer and then restores the
+// thread's previous context (none), so the context a game made current with
+// -makeCurrentContext does not stay current as it did. The games then load
+// textures with no context and got no texture names (pieces drew white). A
+// GL call without a context uses the one the game last made current on that
+// thread; a Thread Manager thread (cooperative, so it ran while the main
+// thread waited) uses the main thread's.
+static __thread CGLContextObj chosen_gl_context;
+static CGLContextObj main_chosen_gl_context;
+
+void xl_gl_context_chosen(void)
+{
+	chosen_gl_context = CGLGetCurrentContext();
+	if (pthread_main_np())
+		main_chosen_gl_context = chosen_gl_context;
+}
 
 static void gl_context_for_thread(void)
 {
-	CGLContextObj cur = CGLGetCurrentContext();
-	if (cur)
-		last_gl_context = cur;
-	else if (last_gl_context) {
-		if (xl_verbose)
-			xl_log("OpenGL call without a context on %s thread: using %p", pthread_main_np() ? "the main" : "another",
-				last_gl_context);
-		CGLSetCurrentContext(last_gl_context);
-	}
+	if (CGLGetCurrentContext())
+		return;
+	CGLContextObj ctx = chosen_gl_context ?: main_chosen_gl_context;
+	if (!ctx)
+		return;
+	if (xl_verbose)
+		xl_log("OpenGL call without a context on %s thread: using %p", pthread_main_np() ? "the main" : "another", ctx);
+	CGLSetCurrentContext(ctx);
 }
 
 int xl_gl_trace;
@@ -733,6 +743,11 @@ void xl_ccall(XLCPU *c, XLImport *imp)
 		xl_log("call %s", b->name);
 	if (b->name[1] == 'g' && b->name[2] == 'l')
 		gl_context_for_thread();
+	else if (!strcmp(b->name, "_CGLSetCurrentContext") || !strcmp(b->name, "_aglSetCurrentContext")) {
+		b->call(c, b);
+		xl_gl_context_chosen();
+		return;
+	}
 	if (xl_gl_trace && !strncmp(b->name, "_gl", 3) && (xl_gl_trace == 1 || strstr(b->name, "Tex") || strstr(b->name, "Pixel") || strstr(b->name, "Delete"))) {
 		// raw argument words, floats shown as such too (driver step gltrace)
 		char buf[256];
@@ -1273,6 +1288,8 @@ static void msg_host(XLCPU *c, MsgSig *m, id self, uint32_t a0, int stret)
 	} @catch (NSException *e) {
 		exc = [e retain];
 	}
+	if (m->sel == @selector(makeCurrentContext) || m->sel == @selector(clearCurrentContext))
+		xl_gl_context_chosen();
 	if (exc) {
 		if (xl_verbose > 0) {
 			uint32_t *ga = (uint32_t *)GP(a0);

@@ -241,7 +241,12 @@ static void Run(NSString *aLine)
 		Log(@"type into %@", NSStringFromClass([responder class]));
 	} else if ([cmd isEqualToString:@"mouse"] || [cmd isEqualToString:@"move"] || [cmd isEqualToString:@"dclick"]) {
 		// x y in the coordinates of a `shot` of the key window (top left origin)
-		NSWindow *w = [NSApp modalWindow] ?: [NSApp keyWindow] ?: Windows().firstObject;
+		// a hidden or see-through key window (Big Bang's chat panel) is passed
+		// over for the main window, as a real click would land on what shows
+		NSWindow *w = [NSApp modalWindow] ?: [NSApp keyWindow];
+		if (w && (![w isVisible] || [w alphaValue] < 0.05))
+			w = [[NSApp mainWindow] isVisible] ? [NSApp mainWindow] : nil;
+		w = w ?: Windows().firstObject;
 		NSArray *xy = [arg componentsSeparatedByString:@" "];
 		NSPoint p = NSMakePoint([xy[0] doubleValue], NSHeight([w frame]) - [xy[1] doubleValue]);
 		if ([cmd isEqualToString:@"move"]) {
