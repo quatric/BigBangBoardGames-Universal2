@@ -968,6 +968,35 @@ static void sh_glTexImage2D(XLCPU *c)
 	xl_ret(c, 0);
 }
 
+// ARB vertex and fragment programs: say when the GL rejects one
+static void sh_glProgramStringARB(XLCPU *c)
+{
+	while (glGetError() != GL_NO_ERROR)
+		;
+	glProgramStringARB(A(0), A(1), (GLsizei)A(2), GP(A(3)));
+	GLenum e = glGetError();
+	if (e != GL_NO_ERROR || getenv("XL_GLLOG")) {
+		GLint at = -1;
+		glGetIntegerv(GL_PROGRAM_ERROR_POSITION_ARB, &at);
+		xl_log("glProgramStringARB %x: error %x at %d: %s", A(0), e, at, glGetString(GL_PROGRAM_ERROR_STRING_ARB));
+		if (getenv("XL_GLLOG"))
+			xl_log("%.*s", (int)A(2), (const char *)GP(A(3)));
+	}
+	xl_ret(c, 0);
+}
+static void sh_glGenTextures(XLCPU *c)
+{
+	glGenTextures((GLsizei)A(0), A(1) ? GP(A(1)) : NULL);
+	if (getenv("XL_GLLOG"))
+		xl_log("glGenTextures %d at %08x: first %u (main %d context %p error %x)", A(0), A(1), A(1) ? *(uint32_t *)GP(A(1)) : 0,
+			pthread_main_np(), CGLGetCurrentContext(), glGetError());
+	xl_ret(c, 0);
+}
+
+// EXT_compiled_vertex_array: a hint the GL of today has no use for
+static void sh_glLockArraysEXT(XLCPU *c) { xl_ret(c, 0); }
+static void sh_glUnlockArraysEXT(XLCPU *c) { xl_ret(c, 0); }
+
 // ---- Component Manager -----------------------------------------------------------------------
 // Components and instances are opaque references (small integers, not
 // pointers). The app's own audio units cannot be registered: their entry
@@ -1055,6 +1084,7 @@ static const ShimEnt shims[] = {
 	{"_FSpCreateResFile", sh_FSpCreateResFile}, {"_FSpOpenResFile", sh_FSpOpenResFile}, {"_NewAlias", sh_NewAlias},
 	{"_ResError", sh_ResError}, {"_CGLQueryRendererInfo", sh_CGLQueryRendererInfo},
 	{"_CGLChoosePixelFormat", sh_CGLChoosePixelFormat}, {"_glTexImage2D", sh_glTexImage2D},
+	{"_glProgramStringARB", sh_glProgramStringARB}, {"_glGenTextures", sh_glGenTextures}, {"_glLockArraysEXT", sh_glLockArraysEXT}, {"_glUnlockArraysEXT", sh_glUnlockArraysEXT},
 	{"_NSCreateMapTable", xl_sh_NSCreateMapTable}, {"_NSCreateMapTableWithZone", xl_sh_NSCreateMapTableWithZone}, {"_NSFreeMapTable", xl_sh_NSFreeMapTable}, {"_NSResetMapTable", xl_sh_NSResetMapTable}, {"_NSMapGet", xl_sh_NSMapGet}, {"_NSMapMember", xl_sh_NSMapMember}, {"_NSMapInsert", xl_sh_NSMapInsert}, {"_NSMapInsertKnownAbsent", xl_sh_NSMapInsertKnownAbsent}, {"_NSMapInsertIfAbsent", xl_sh_NSMapInsertIfAbsent}, {"_NSMapRemove", xl_sh_NSMapRemove}, {"_NSCountMapTable", xl_sh_NSCountMapTable}, {"_NSAllMapTableValues", xl_sh_NSAllMapTableValues}, {"_NSAllMapTableKeys", xl_sh_NSAllMapTableKeys}, {"_NSEnumerateMapTable", xl_sh_NSEnumerateMapTable}, {"_NSNextMapEnumeratorPair", xl_sh_NSNextMapEnumeratorPair}, {"_NSEndMapTableEnumeration", xl_sh_NSEndMapTableEnumeration}, {"_NSCreateHashTable", xl_sh_NSCreateHashTable}, {"_NSCreateHashTableWithZone", xl_sh_NSCreateHashTableWithZone}, {"_NSFreeHashTable", xl_sh_NSFreeHashTable}, {"_NSResetHashTable", xl_sh_NSResetHashTable}, {"_NSHashGet", xl_sh_NSHashGet}, {"_NSHashInsert", xl_sh_NSHashInsert}, {"_NSHashInsertKnownAbsent", xl_sh_NSHashInsertKnownAbsent}, {"_NSHashInsertIfAbsent", xl_sh_NSHashInsertIfAbsent}, {"_NSHashRemove", xl_sh_NSHashRemove}, {"_NSCountHashTable", xl_sh_NSCountHashTable}, {"_NSEnumerateHashTable", xl_sh_NSEnumerateHashTable}, {"_NSNextHashEnumeratorItem", xl_sh_NSNextHashEnumeratorItem}, {"_NSEndHashTableEnumeration", xl_sh_NSEndHashTableEnumeration},
 	{"_RegisterComponent", sh_RegisterComponent}, {"_FindNextComponent", sh_FindNextComponent},
 	{"_UnregisterComponent", sh_UnregisterComponent}, {"_SetDefaultComponent", sh_SetDefaultComponent},

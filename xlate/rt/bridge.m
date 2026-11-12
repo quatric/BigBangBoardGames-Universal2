@@ -5,6 +5,8 @@
 #include "rt.h"
 #include <ffi/ffi.h>
 #include <dlfcn.h>
+#include <pthread.h>
+#import <OpenGL/OpenGL.h>
 
 typedef struct XLBridge XLBridge;
 typedef void (*XLCallFn)(XLCPU *c, XLBridge *b);
@@ -700,6 +702,25 @@ void *xl_resolve_import(const char *name)
 	return b;
 }
 
+// The games load their 3D models while no OpenGL context is current on the
+// calling thread (Thread Manager threads, which were cooperative, and the
+// main thread between frames). Their textures got no names. A GL call made
+// without a context uses the one most recently current on any thread.
+static CGLContextObj last_gl_context;
+
+static void gl_context_for_thread(void)
+{
+	CGLContextObj cur = CGLGetCurrentContext();
+	if (cur)
+		last_gl_context = cur;
+	else if (last_gl_context) {
+		if (xl_verbose)
+			xl_log("OpenGL call without a context on %s thread: using %p", pthread_main_np() ? "the main" : "another",
+				last_gl_context);
+		CGLSetCurrentContext(last_gl_context);
+	}
+}
+
 int xl_gl_trace;
 void xl_ccall(XLCPU *c, XLImport *imp)
 {
@@ -710,6 +731,8 @@ void xl_ccall(XLCPU *c, XLImport *imp)
 	}
 	if (xl_verbose > 5)
 		xl_log("call %s", b->name);
+	if (b->name[1] == 'g' && b->name[2] == 'l')
+		gl_context_for_thread();
 	if (xl_gl_trace && !strncmp(b->name, "_gl", 3) && (xl_gl_trace == 1 || strstr(b->name, "Tex") || strstr(b->name, "Pixel") || strstr(b->name, "Delete"))) {
 		// raw argument words, floats shown as such too (driver step gltrace)
 		char buf[256];
