@@ -1196,6 +1196,10 @@ void xl_objc_init(void)
 				if (!c)
 					c = native_class(cn);
 				*slot = xl_hobj((id)c);
+				// the guest reads a class's isa to send to super from a class
+				// method in a category: the handle's cell holds the metaclass
+				if (c && *slot >= XL_HEAP_LO && *slot < XL_HEAP_HI && !*(uint32_t *)GP(*slot))
+					*(uint32_t *)GP(*slot) = xl_hobj((id)object_getClass(c));
 			}
 			if (xl_verbose > 1)
 				xl_log("cls_ref %s %08x -> %08x", cn, sec->addr + *im->slide + o, *slot);

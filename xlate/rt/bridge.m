@@ -1325,6 +1325,9 @@ void xl_msgsend(XLCPU *c, int kind)
 	}
 	SEL sel = xl_hsel(gs);
 	Class cls = super ? (Class)xl_p(clsh) : object_getClass(self);
+	if (super && getenv("XL_DBG_SUPER"))
+		xl_log("super [%s %s]: class %08x -> %s%s (self %s)", sel_getName(xl_hsel(gs)), "", clsh, cls ? class_getName(cls) : "nil",
+			cls && class_isMetaClass(cls) ? " (meta)" : "", class_getName(object_getClass(self)));
 	if (xl_verbose > 4)
 		xl_log("msg %c[%s %s]", super ? 'S' : ' ', class_getName(cls), sel_getName(sel));
 	uint64_t key = ((uint64_t)(uintptr_t)cls * 31) ^ (uint64_t)(uintptr_t)sel;
