@@ -277,19 +277,10 @@ static uint64_t ns_now(void)
 		mach_timebase_info(&tb);
 	return mach_absolute_time() * tb.numer / tb.denom;
 }
-// UpTime(void) -> AbsoluteTime: a structure result, returned through r3
-static void sh_UpTime(PPC *c)
-{
-	uint64_t t = ns_now();
-	ST32(A(0), (uint32_t)(t >> 32));
-	ST32(A(0) + 4, (uint32_t)t);
-}
-// AbsoluteToNanoseconds(AbsoluteTime) -> Nanoseconds: result at r3, the argument in r4:r5
-static void sh_AbsoluteToNanoseconds(PPC *c)
-{
-	ST32(A(0), A(1));
-	ST32(A(0) + 4, A(2));
-}
+// UpTime(void) -> AbsoluteTime: an 8-byte structure, returned in eax:edx
+static void sh_UpTime(PPC *c) { RET64(c, ns_now()); }
+// AbsoluteToNanoseconds(AbsoluteTime) -> Nanoseconds: AbsoluteTime is nanoseconds here
+static void sh_AbsoluteToNanoseconds(PPC *c) { RET64(c, (uint64_t)A(1) << 32 | A(0)); }
 
 // ---- memory and odds and ends -------------------------------------------------------------------------
 

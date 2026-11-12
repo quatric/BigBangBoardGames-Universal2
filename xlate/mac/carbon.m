@@ -460,8 +460,7 @@ static void sh_FixRound(PPC *c) { RET((uint32_t)(int32_t)(int16_t)(((int32_t)A(0
 static void sh_Microseconds(PPC *c)
 {
 	uint64_t us = (uint64_t)(CFAbsoluteTimeGetCurrent() * 1e6);
-	ST32(A(0), (uint32_t)(us >> 32));
-	ST32(A(0) + 4, (uint32_t)us);
+	ST64(A(0), us);
 }
 
 // ---- Palette Manager: a direct-color screen has nothing to animate or reserve

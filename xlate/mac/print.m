@@ -223,8 +223,7 @@ static void put_rect_d(uint32_t a, QRect r)
 	for (int i = 0; i < 4; i++) {
 		uint64_t u;
 		memcpy(&u, &v[i], 8);
-		ST32(a + 8 * i, (uint32_t)(u >> 32));
-		ST32(a + 8 * i + 4, (uint32_t)u);
+		ST64(a + 8 * i, u);
 	}
 }
 static void sh_PMGetAdjustedPageRect(PPC *c) { put_rect_d(A(1), page_rect(PF(A(0)))); RET(0); }
@@ -300,8 +299,7 @@ static void sh_PMConvertOldPrintRecord(PPC *c)
 static void sh_PMGetScale(PPC *c)
 {
 	union { double d; uint64_t u; } v = {100.0};
-	ST32(A(1), (uint32_t)(v.u >> 32));
-	ST32(A(1) + 4, (uint32_t)v.u);
+	ST64(A(1), v.u);
 	RET(0);
 }
 static void sh_PMSetScale(PPC *c) { RET(0); }
@@ -310,8 +308,7 @@ static void sh_PMGetResolution(PPC *c)
 {
 	union { double d; uint64_t u; } v = {72.0};
 	for (int i = 0; i < 2; i++) {
-		ST32(A(1) + 8 * (uint32_t)i, (uint32_t)(v.u >> 32));
-		ST32(A(1) + 8 * (uint32_t)i + 4, (uint32_t)v.u);
+		ST64(A(1) + 8 * (uint32_t)i, v.u);
 	}
 	RET(0);
 }

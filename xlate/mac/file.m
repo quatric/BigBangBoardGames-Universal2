@@ -932,7 +932,7 @@ static void sh_FSReadFork(PPC *c)
 		return;
 	}
 	int err;
-	off_t to = fork_seek(fd, (int16_t)A(1), (int64_t)((uint64_t)A(2) << 32 | A(3)), &err);
+	off_t to = fork_seek(fd, (int16_t)A(1), (int64_t)((uint64_t)A(3) << 32 | A(2)), &err);
 	if (err) {
 		if (A(6)) ST32(A(6), 0);
 		RET(err);
@@ -956,7 +956,7 @@ static void sh_FSWriteFork(PPC *c)
 		return;
 	}
 	int err;
-	off_t to = fork_seek(fd, (int16_t)A(1), (int64_t)((uint64_t)A(2) << 32 | A(3)), &err);
+	off_t to = fork_seek(fd, (int16_t)A(1), (int64_t)((uint64_t)A(3) << 32 | A(2)), &err);
 	if (err) {
 		if (A(6)) ST32(A(6), 0);
 		RET(err);
@@ -978,7 +978,7 @@ static void sh_FSSetForkPosition(PPC *c)
 		return;
 	}
 	int err;
-	off_t to = fork_seek(fd, (int16_t)A(1), (int64_t)((uint64_t)A(2) << 32 | A(3)), &err);
+	off_t to = fork_seek(fd, (int16_t)A(1), (int64_t)((uint64_t)A(3) << 32 | A(2)), &err);
 	if (!err) {
 		struct stat st;
 		fstat(fd, &st);
@@ -1023,7 +1023,7 @@ static void sh_FSSetForkSize(PPC *c)
 		return;
 	}
 	int err;
-	off_t to = fork_seek(fd, (int16_t)A(1), (int64_t)((uint64_t)A(2) << 32 | A(3)), &err);
+	off_t to = fork_seek(fd, (int16_t)A(1), (int64_t)((uint64_t)A(3) << 32 | A(2)), &err);
 	RET(err ? err : ftruncate(fd, to) ? -34 : 0);
 }
 
