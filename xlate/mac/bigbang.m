@@ -36,7 +36,26 @@ static void sh_SPBGetIndexedDevice(PPC *c)
 	RET(0);
 }
 
+// URL Access (GameSmith's news and update checks): the Freeverse servers are
+// gone, so every URL is one that cannot be opened
+static void sh_URLNewReference(PPC *c)
+{
+	char u[256] = "";
+	if (A(0))
+		snprintf(u, sizeof u, "%s", (const char *)G(A(0)));
+	if (ppc_verbose)
+		ppc_log("URLNewReference %s: no network service", u);
+	if (A(1))
+		ST32(A(1), 0);
+	RET(kURLInvalidURLError);
+}
+static void sh_URLOpen(PPC *c) { RET(kURLInvalidURLReferenceError); }
+static void sh_URLIdle(PPC *c) { RET(0); }
+static void sh_URLAbort(PPC *c) { RET(kURLInvalidURLReferenceError); }
+static void sh_URLDisposeReference(PPC *c) { RET(A(0) ? 0 : kURLInvalidURLReferenceError); }
+
 static const ShimDef bigbang_shims[] = {
+	S(URLNewReference), S(URLOpen), S(URLIdle), S(URLAbort), S(URLDisposeReference),
 	S(EnterMovies), S(ExitMovies), S(GetTime), S(SPBGetIndexedDevice),
 };
 REGISTER(bigbang_shims)

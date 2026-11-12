@@ -675,8 +675,27 @@ static id xl_response_init(NSURLResponse *self, SEL _cmd, NSURL *url, NSString *
 	return ((id (*)(id, SEL, NSURL *, NSString *, NSInteger, NSString *))orig_response_init)(self, _cmd, url, mime, length, enc);
 }
 
+// GameSmith adds its chat panel as a child of the game window just as the
+// side-picker sheet is ending. While the sheet is still going away, AppKit
+// syncs the new ordering group to that sheet and hides the game window with
+// it (10.4 never did). Keep a window that was shown shown.
+static IMP orig_addChildWindow;
+
+static void xl_addChildWindow(NSWindow *self, SEL _cmd, NSWindow *child, NSWindowOrderingMode place)
+{
+	BOOL shown = [self isVisible];
+	((void (*)(id, SEL, id, NSWindowOrderingMode))orig_addChildWindow)(self, _cmd, child, place);
+	if (shown && ![self isVisible]) {
+		if (xl_verbose)
+			xl_log("addChildWindow: hid its parent \"%s\"; showing it again", [[self title] UTF8String]);
+		[self orderFront:nil];
+	}
+}
+
 static void typed_responses(void)
 {
+	orig_addChildWindow = method_setImplementation(class_getInstanceMethod([NSWindow class],
+		@selector(addChildWindow:ordered:)), (IMP)xl_addChildWindow);
 	orig_response_init = method_setImplementation(class_getInstanceMethod([NSURLResponse class],
 		@selector(initWithURL:MIMEType:expectedContentLength:textEncodingName:)), (IMP)xl_response_init);
 }

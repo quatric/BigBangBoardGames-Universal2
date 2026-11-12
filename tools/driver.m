@@ -3,7 +3,7 @@
 // line or separated by ';':
 //   wait <seconds>        click <title>        type <text>
 //   key <return|tab|esc>  shot <file.png>      views  (prints the view tree)
-//   menu <item title>     windows
+//   menu <item title>     windows    allwindows (hidden ones too)
 //   trace <level>         (translated runtime's XL_VERBOSE)
 //   players               (state of AVPlayerLayers)
 //   keys <text>           (key events per character)
@@ -846,6 +846,12 @@ static void Run(NSString *aLine)
 			NSStringFromRect([v frame]), NSStringFromRect([v convertRectToBacking:[v bounds]]),
 			[v respondsToSelector:@selector(wantsBestResolutionOpenGLSurface)] ? (int)[(NSOpenGLView *)v wantsBestResolutionOpenGLSurface] : -1,
 			vp[0], vp[1], vp[2], vp[3], dims[0], dims[1], [w backingScaleFactor]);
+	} else if ([cmd isEqualToString:@"allwindows"]) {
+		// every window, shown or not, with why it may not be shown
+		Log(@"app hidden %d active %d", [NSApp isHidden], [NSApp isActive]);
+		for (NSWindow *w in [NSApp windows])
+			Log(@"window %@ %@ \"%@\" #%ld visible %d mini %d hidesOnDeactivate %d alpha %.2f level %ld", NSStringFromClass([w class]), NSStringFromRect([w frame]),
+				[w title], (long)[w windowNumber], [w isVisible], [w isMiniaturized], [w hidesOnDeactivate], [w alphaValue], (long)[w level]);
 	} else if ([cmd isEqualToString:@"windows"]) {
 		for (NSWindow *w in Windows())
 			Log(@"window %@ %@ \"%@\"%@ #%ld style %lx content %@", NSStringFromClass([w class]), NSStringFromRect([w frame]), [w title], w == [NSApp modalWindow] ? @" modal" : @"", (long)[w windowNumber], (unsigned long)[w styleMask], NSStringFromRect([[w contentView] frame]));
@@ -906,8 +912,46 @@ static NSUInteger PressedMouseButtons(id self, SEL _cmd)
 	return t == NSEventTypeLeftMouseDown || t == NSEventTypeLeftMouseDragged ? 1 : 0;
 }
 
+// XL_TRACE_ORDEROUT=1: print a backtrace whenever a window is ordered out
+#include <execinfo.h>
+static void (*OrigOrderWindow)(id, SEL, NSInteger, NSInteger);
+static void (*OrigSetVisible)(id, SEL, BOOL);
+static void TraceSetVisible(id self, SEL _cmd, BOOL v)
+{
+	if (!v && [[self title] length] > 20) {
+		void *bt[40];
+		int n = backtrace(bt, 40);
+		char **names = backtrace_symbols(bt, n);
+		fprintf(stderr, "drive: setVisible:NO %s \"%s\"\n", class_getName(object_getClass(self)), [[self title] UTF8String]);
+		for (int i = 1; i < n; i++)
+			fprintf(stderr, "drive:   %s\n", names[i]);
+		free(names);
+	}
+	OrigSetVisible(self, _cmd, v);
+}
+static void TraceOrderWindow(id self, SEL _cmd, NSInteger place, NSInteger rel)
+{
+	if (place == NSWindowOut && [self isVisible]) {
+		void *bt[40];
+		int n = backtrace(bt, 40);
+		char **names = backtrace_symbols(bt, n);
+		fprintf(stderr, "drive: orderOut %s \"%s\"\n", class_getName(object_getClass(self)), [[self title] UTF8String]);
+		for (int i = 1; i < n; i++)
+			fprintf(stderr, "drive:   %s\n", names[i]);
+		free(names);
+	}
+	OrigOrderWindow(self, _cmd, place, rel);
+}
+
 __attribute__((constructor)) static void Start(void)
 {
+	if (getenv("XL_TRACE_ORDEROUT")) {
+		Method m = class_getInstanceMethod([NSWindow class], @selector(orderWindow:relativeTo:));
+		OrigOrderWindow = (void *)method_setImplementation(m, (IMP)TraceOrderWindow);
+		m = class_getInstanceMethod([NSWindow class], NSSelectorFromString(@"_setVisible:"));
+		if (m)
+			OrigSetVisible = (void *)method_setImplementation(m, (IMP)TraceSetVisible);
+	}
 	const char *steps = getenv("WB_DRIVE");
 	if (steps == NULL)
 		return;

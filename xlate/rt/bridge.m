@@ -45,6 +45,7 @@ static const CBSig cbsigs[] = {
 	{"sortUsingFunction:context:.0", "l|@|@|*"},
 	{"sortedArrayUsingFunction:context:.0", "l|@|@|*"},
 	{"sortedArrayUsingFunction:context:hint:.0", "l|@|@|*"},
+	{"_CFRunLoopTimerCreate.5", "v|p|*"},   // (allocator, fireDate, interval, flags, order, callout, context)
 	{"_CFRunLoopTimerCreate.6", "v|p|*"},
 	{"_CFReadStreamSetClient.2", "v|p|L|*"},
 	{"_CFWriteStreamSetClient.2", "v|p|L|*"},
@@ -1176,8 +1177,9 @@ static void msg_host(XLCPU *c, MsgSig *m, id self, uint32_t a0, int stret)
 		char ks[40] = {0};
 		for (int i = 0; i < m->n && i < 39; i++)
 			ks[i] = m->t[i]->kind;
-		xl_log("msg [%s %s] self %p types %s thread %s", class_getName(object_getClass(self)), sel_getName(m->sel), self, ks,
-			[NSThread isMainThread] ? "main" : [[NSString stringWithFormat:@"%p", [NSThread currentThread]] UTF8String]);
+		xl_log("msg [%s %s] self %p types %s thread %s from %s", class_getName(object_getClass(self)), sel_getName(m->sel), self, ks,
+			[NSThread isMainThread] ? "main" : [[NSString stringWithFormat:@"%p", [NSThread currentThread]] UTF8String],
+			xl_name_at(*(uint32_t *)GP(c->r[ESP])));
 	}
 	if (logit)
 		for (int i = 3; i < m->n && i - 1 < n; i++)
