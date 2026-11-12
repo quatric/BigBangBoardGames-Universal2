@@ -781,6 +781,59 @@ static void sh_pthread_create(XLCPU *c)
 	xl_ret(c, (uint32_t)r);
 }
 
+// ---- Thread Manager: the computer players think in cooperative threads. The
+// host's Thread Manager still runs them (one at a time, switching on yields);
+// its ThreadIDs are 64-bit, the guest's 32-bit handles. The UPP is the guest's
+// own procedure, called in the thread through the translator.
+typedef struct { uint32_t fn, param, result; } TMStart;
+static void *tm_thread_main(void *p)
+{
+	TMStart *ts = p;
+	uint32_t r;
+	@autoreleasepool {
+		uint32_t a[1] = {ts->param};
+		r = xl_guest_call(ts->fn, 1, a);
+	}
+	if (ts->result)
+		U32(ts->result) = r;
+	free(ts);
+	return (void *)(uintptr_t)r;
+}
+static ThreadID tm_host(uint32_t g) { return g <= kApplicationThreadID ? (ThreadID)g : (ThreadID)(uintptr_t)xl_p(g); }
+static uint32_t tm_guest(ThreadID t) { return t <= kApplicationThreadID ? (uint32_t)t : xl_h((void *)(uintptr_t)t); }
+static void sh_NewThreadEntryUPP(XLCPU *c) { xl_ret(c, A(0)); }
+// NewThread(style, entry, param, stackSize, options, void **result, ThreadID *made)
+static void sh_NewThread(XLCPU *c)
+{
+	TMStart *ts = malloc(sizeof *ts);
+	ts->fn = A(1);
+	ts->param = A(2);
+	ts->result = A(5);
+	ThreadID t = kNoThreadID;
+	OSErr e = NewThread(A(0), (ThreadEntryTPP)tm_thread_main, ts, 0, A(4), NULL, &t);
+	if (e)
+		free(ts);
+	if (A(6))
+		U32(A(6)) = e ? 0 : tm_guest(t);
+	if (xl_verbose)
+		xl_log("NewThread %s: %d", xl_name_at(A(1)), e);
+	xl_ret(c, (uint32_t)(int32_t)e);
+}
+static void sh_YieldToThread(XLCPU *c) { xl_ret(c, (uint32_t)(int32_t)YieldToThread(tm_host(A(0)))); }
+static void sh_YieldToAnyThread(XLCPU *c) { xl_ret(c, (uint32_t)(int32_t)YieldToAnyThread()); }
+static void sh_SetThreadState(XLCPU *c)
+{
+	xl_ret(c, (uint32_t)(int32_t)SetThreadState(tm_host(A(0)), (ThreadState)A(1), tm_host(A(2))));
+}
+static void sh_GetCurrentThread(XLCPU *c)
+{
+	ThreadID t = kNoThreadID;
+	OSErr e = GetCurrentThread(&t);
+	U32(A(0)) = tm_guest(t);
+	xl_ret(c, (uint32_t)(int32_t)e);
+}
+static void sh_DisposeThread(XLCPU *c) { xl_ret(c, (uint32_t)(int32_t)DisposeThread(tm_host(A(0)), NULL, A(2) != 0)); }
+
 static void sh_pthread_key_create(XLCPU *c)
 {
 	pthread_key_t k;
@@ -1158,6 +1211,9 @@ static const ShimEnt shims[] = {
 	{"_pthread_cond_wait", sh_cond_wait}, {"_pthread_cond_timedwait_relative_np", sh_cond_timedwait_relative_np},
 	{"_pthread_attr_init", sh_attr_init}, {"_pthread_attr_destroy", sh_nop},
 	{"_pthread_attr_setdetachstate", sh_attr_setdetachstate}, {"_pthread_create", sh_pthread_create},
+	{"_NewThreadEntryUPP", sh_NewThreadEntryUPP}, {"_NewThread", sh_NewThread}, {"_YieldToThread", sh_YieldToThread},
+	{"_YieldToAnyThread", sh_YieldToAnyThread}, {"_SetThreadState", sh_SetThreadState},
+	{"_GetCurrentThread", sh_GetCurrentThread}, {"_DisposeThread", sh_DisposeThread},
 	{"_pthread_key_create", sh_pthread_key_create},
 	{0}
 };

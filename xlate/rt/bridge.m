@@ -1322,6 +1322,8 @@ static void msg_host(XLCPU *c, MsgSig *m, id self, uint32_t a0, int stret)
 		*(long *)rv = swap_align(*(long *)rv);
 #endif
 	set_ret(c, rt, rv, sret, 1);
+	if (logit && xl_verbose <= 5)
+		xl_log("    -> eax %08x edx %08x", c->r[EAX], c->r[EDX]);
 	if (tagret)
 		c->r[EAX] = *(long *)rv ? xl_h((void *)*(long *)rv) : 0;
 	if (logit)

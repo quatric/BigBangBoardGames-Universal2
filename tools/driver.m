@@ -20,6 +20,10 @@
 #include <objc/runtime.h>
 #include <objc/message.h>
 
+// where the last mouse step pointed (see DrivenMouseLocation)
+static NSWindow *sMouseWindow;
+static NSPoint sMousePoint;
+
 
 static NSMutableArray *sSteps;
 static NSView *sLastHit;     // the view the last `mouse` landed on
@@ -239,8 +243,39 @@ static void Run(NSString *aLine)
 		if ([responder respondsToSelector:@selector(insertText:)])
 			[responder insertText:arg];
 		Log(@"type into %@", NSStringFromClass([responder class]));
+	} else if ([cmd isEqualToString:@"drag"]) {
+		// drag x0 y0 x1 y1 (as for mouse): press, move there in steps over half a
+		// second, release; the pointer the game polls follows along
+		NSWindow *w = [NSApp modalWindow] ?: [NSApp keyWindow];
+		if (w && (![w isVisible] || [w alphaValue] < 0.05))
+			w = [[NSApp mainWindow] isVisible] ? [NSApp mainWindow] : nil;
+		w = w ?: Windows().firstObject;
+		NSArray *xy = [arg componentsSeparatedByString:@" "];
+		NSRect cf = [[w contentView] frame];
+		NSPoint (^pt)(int) = ^NSPoint(int i) {
+			double x = [xy[i] doubleValue], y = [xy[i + 1] doubleValue];
+			if ([xy[i] containsString:@"."] && x < 1)
+				return NSMakePoint(NSMinX(cf) + x * NSWidth(cf), NSMaxY(cf) - y * NSHeight(cf));
+			return NSMakePoint(x, NSHeight([w frame]) - y);
+		};
+		NSPoint a = pt(0), b = pt(2);
+		if (![w isKeyWindow] && [w canBecomeKeyWindow])
+			[w makeKeyWindow];
+		sMouseWindow = w;
+		sMousePoint = a;
+		NSInteger wn = [w windowNumber];
+		[NSApp postEvent:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:a modifierFlags:0 timestamp:[[NSProcessInfo processInfo] systemUptime] windowNumber:wn context:nil eventNumber:0 clickCount:1 pressure:1] atStart:NO];
+		for (int i = 1; i <= 10; i++) {
+			NSPoint p = NSMakePoint(a.x + (b.x - a.x) * i / 10, a.y + (b.y - a.y) * i / 10);
+			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 50 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+				sMousePoint = p;
+				[NSApp postEvent:[NSEvent mouseEventWithType:i < 10 ? NSEventTypeLeftMouseDragged : NSEventTypeLeftMouseUp location:p modifierFlags:0 timestamp:[[NSProcessInfo processInfo] systemUptime] windowNumber:wn context:nil eventNumber:0 clickCount:1 pressure:i < 10] atStart:NO];
+			});
+		}
+		Log(@"drag %@ to %@ in %@", NSStringFromPoint(a), NSStringFromPoint(b), NSStringFromClass([w class]));
 	} else if ([cmd isEqualToString:@"mouse"] || [cmd isEqualToString:@"move"] || [cmd isEqualToString:@"dclick"]) {
-		// x y in the coordinates of a `shot` of the key window (top left origin)
+		// x y in the coordinates of a `shot` of the key window (top left origin),
+		// or fractions (0.25 0.5) of its content view
 		// a hidden or see-through key window (Big Bang's chat panel) is passed
 		// over for the main window, as a real click would land on what shows
 		NSWindow *w = [NSApp modalWindow] ?: [NSApp keyWindow];
@@ -249,6 +284,13 @@ static void Run(NSString *aLine)
 		w = w ?: Windows().firstObject;
 		NSArray *xy = [arg componentsSeparatedByString:@" "];
 		NSPoint p = NSMakePoint([xy[0] doubleValue], NSHeight([w frame]) - [xy[1] doubleValue]);
+		if ([xy[0] containsString:@"."] && [xy[0] doubleValue] < 1) {
+			// fractions of the content view, top left origin, for windows whose size varies
+			NSRect cf = [[w contentView] frame];
+			p = NSMakePoint(NSMinX(cf) + [xy[0] doubleValue] * NSWidth(cf), NSMaxY(cf) - [xy[1] doubleValue] * NSHeight(cf));
+		}
+		sMouseWindow = w;
+		sMousePoint = p;
 		if ([cmd isEqualToString:@"move"]) {
 			[w sendEvent:[NSEvent mouseEventWithType:NSEventTypeMouseMoved location:p modifierFlags:0 timestamp:0 windowNumber:[w windowNumber] context:nil eventNumber:0 clickCount:0 pressure:0]];
 		} else {
@@ -917,6 +959,17 @@ static NSUInteger PressedMouseButtons(id self, SEL _cmd)
 	return t == NSEventTypeLeftMouseDown || t == NSEventTypeLeftMouseDragged ? 1 : 0;
 }
 
+// Games that poll the pointer (-mouseLocationOutsideOfEventStream, as Big
+// Bang's GLView does every frame) see where the driver's last mouse step put
+// it, not the real cursor
+static NSPoint (*OrigMouseLocation)(id, SEL);
+static NSPoint DrivenMouseLocation(NSWindow *self, SEL _cmd)
+{
+	if (sMouseWindow)
+		return [self convertPointFromScreen:[sMouseWindow convertPointToScreen:sMousePoint]];
+	return OrigMouseLocation(self, _cmd);
+}
+
 // XL_TRACE_ORDEROUT=1: print a backtrace whenever a window is ordered out
 #include <execinfo.h>
 static void (*OrigOrderWindow)(id, SEL, NSInteger, NSInteger);
@@ -950,6 +1003,10 @@ static void TraceOrderWindow(id self, SEL _cmd, NSInteger place, NSInteger rel)
 
 __attribute__((constructor)) static void Start(void)
 {
+	{
+		Method m = class_getInstanceMethod([NSWindow class], @selector(mouseLocationOutsideOfEventStream));
+		OrigMouseLocation = (void *)method_setImplementation(m, (IMP)DrivenMouseLocation);
+	}
 	if (getenv("XL_TRACE_ORDEROUT")) {
 		Method m = class_getInstanceMethod([NSWindow class], @selector(orderWindow:relativeTo:));
 		OrigOrderWindow = (void *)method_setImplementation(m, (IMP)TraceOrderWindow);
