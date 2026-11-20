@@ -130,8 +130,10 @@ uint32_t xl_hobj(id o)
 	if (h)
 		return h;
 	// opaque references typed like objects (AUGraph, AudioUnit, ...) need not
-	// point at anything: nothing lives below 4 GB on arm64 and objects are aligned
-	if (!((uintptr_t)o & (1UL << 63)) && !((uintptr_t)o & 7) && (uintptr_t)o >= 0x100000000ull) {
+	// point at anything: nothing lives below 4 GB on arm64 and objects are aligned;
+	// user addresses end at 2^47 (a stale register read as an argument of a timer
+	// method that asks for more than the timer passes is no object)
+	if (!((uintptr_t)o & (1UL << 63)) && !((uintptr_t)o & 7) && (uintptr_t)o >= 0x100000000ull && (uintptr_t)o < (1ULL << 47)) {
 		Class cls = object_getClass(o);
 		GClass *g = (GClass *)xl_map_get(&ginfo, (uint64_t)cls);
 		if (g) {
@@ -529,6 +531,8 @@ static void closure_entry(ffi_cif *cif, void *ret, void **args, void *ud)
 	for (int i = 1; i < m->n; i++)
 		nbytes += (m->t[i]->gsize + 3) & ~3u;
 	uint32_t sret = mem ? xl_malloc(rt->gsize) : 0;
+	if (xl_verbose > 3)
+		xl_log("-> %s", xl_name_at(m->guest));
 	uint32_t sp = xl_guest_frame(c, nbytes), o = sp;
 	if (mem) {
 		*(uint32_t *)GP(o) = sret;
@@ -548,8 +552,6 @@ static void closure_entry(ffi_cif *cif, void *ret, void **args, void *ud)
 			xl_h2g(t, args[i - 1], o);
 		o += (t->gsize + 3) & ~3u;
 	}
-	if (xl_verbose > 3)
-		xl_log("-> %s", xl_name_at(m->guest));
 	XLResult res;
 	xl_guest_run(c, m->guest, sp, &res);
 	for (int i = 1; i < m->n; i++)
