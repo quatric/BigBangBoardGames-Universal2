@@ -243,6 +243,18 @@ static void Run(NSString *aLine)
 		if ([responder respondsToSelector:@selector(insertText:)])
 			[responder insertText:arg];
 		Log(@"type into %@", NSStringFromClass([responder class]));
+	} else if ([cmd isEqualToString:@"size"]) {
+		// size w h: resize the game window's content (the one the pointer commands
+		// use) so the board lands at the same place in every run
+		NSWindow *w = [NSApp modalWindow] ?: [NSApp keyWindow];
+		if (w && (![w isVisible] || [w alphaValue] < 0.05))
+			w = [[NSApp mainWindow] isVisible] ? [NSApp mainWindow] : nil;
+		w = w ?: Windows().firstObject;
+		NSArray *wh = [arg componentsSeparatedByString:@" "];
+		NSRect fr = [w frameRectForContentRect:NSMakeRect(0, 0, [wh[0] doubleValue], [wh[1] doubleValue])];
+		fr.origin = NSMakePoint(40, 60);
+		[w setFrame:fr display:YES];
+		Log(@"size %@", NSStringFromRect([w frame]));
 	} else if ([cmd isEqualToString:@"drag"]) {
 		// drag x0 y0 x1 y1 (as for mouse): press, move there in steps over half a
 		// second, release; the pointer the game polls follows along
