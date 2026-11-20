@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 SRC=build/src
 OUT=build/engines
 mkdir -p $SRC $OUT
-CC="clang -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -O2 -w"
+CC="clang -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -O2 -w -std=gnu89 -Wno-implicit-function-declaration -Wno-int-conversion -Wno-incompatible-pointer-types"
 
 # ---- Dreamer (DreamChess 0.1.0)
 if [ ! -x $OUT/dreamer ]; then
@@ -38,7 +38,18 @@ if [ ! -x $OUT/gnuchess ]; then
 	rm -rf build/gnuchess-5.07
 	tar -xzf $SRC/gnuchess-5.07.tar.gz -C build
 	G=build/gnuchess-5.07
-	(cd $G && CC="$CC" CFLAGS="-O2 -w" ./configure --quiet --without-readline > /dev/null && make -s > /dev/null)
-	cp $G/src/gnuchess $OUT/gnuchess
+	FL="-O2 -w -fcommon -std=gnu89 -Wno-implicit-function-declaration -Wno-int-conversion -Wno-incompatible-pointer-types"
+	# config.sub of 2003 does not know this macOS and configure's preprocessor
+	# check rejects a two-architecture CC: build each architecture, then lipo
+	for A in arm64 x86_64; do
+		rm -rf build/gnuchess-5.07; tar -xzf $SRC/gnuchess-5.07.tar.gz -C build
+		# its input routine pointer "getline" clashes with the C library's
+		sed -i '' 's/[[:<:]]getline[[:>:]]/gc_getline/g' $G/src/*.c $G/src/*.h
+		# and a static redeclaration of the extern input_thread
+		sed -i '' 's/^static pthread_t input_thread;/pthread_t input_thread;/' $G/src/input.c
+		(cd $G && CC="clang -arch $A -mmacosx-version-min=11.0" CFLAGS="$FL" ./configure --quiet --build=x86_64-apple-darwin --without-readline > /dev/null && make -s > /dev/null)
+		cp $G/src/gnuchess $OUT/gnuchess.$A
+	done
+	lipo -create $OUT/gnuchess.arm64 $OUT/gnuchess.x86_64 -output $OUT/gnuchess; rm $OUT/gnuchess.arm64 $OUT/gnuchess.x86_64
 	echo "engine: $OUT/gnuchess"
 fi
