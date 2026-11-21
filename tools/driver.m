@@ -216,6 +216,28 @@ static void Run(NSString *aLine)
 		[[NSRunLoop mainRunLoop] addTimer:t forMode:NSRunLoopCommonModes];
 		return;
 	}
+	if ([cmd isEqualToString:@"poll"]) {
+		// poll <file>: steps for a game played by hand. Each second, if the file
+		// exists its lines (steps, one per line or ;-separated) run next and it is
+		// deleted; then polling goes on, so a run can be steered from outside
+		NSString *path = arg;
+		NSString *txt = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
+		if (txt) {
+			[[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+			NSMutableArray *add = [NSMutableArray array];
+			for (NSString *l in [txt componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@";\n"]])
+				if ([[l stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] length] != 0)
+					[add addObject:l];
+			[add addObject:line];
+			[sSteps replaceObjectsInRange:NSMakeRange(0, 0) withObjectsFromArray:add];
+			Next();
+		} else {
+			[sSteps insertObject:line atIndex:0];
+			NSTimer *t = [NSTimer timerWithTimeInterval:1 repeats:NO block:^(NSTimer *aTimer) { Next(); }];
+			[[NSRunLoop mainRunLoop] addTimer:t forMode:NSRunLoopCommonModes];
+		}
+		return;
+	}
 	if ([cmd isEqualToString:@"click"]) {
 		BOOL done = NO;
 		for (NSWindow *w in Windows())
