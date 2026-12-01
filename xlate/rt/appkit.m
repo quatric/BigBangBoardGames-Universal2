@@ -906,6 +906,25 @@ static void clear_delegate_on_dealloc(const char *cls)
 		orig_lm_setDelegate = method_setImplementation(m, (IMP)xl_lm_setDelegate);
 }
 
+// ---- transparent home window -------------------------------------------------------------------
+// The board games' home screen is a TransWindow: its artwork is an arc, and the rest of the
+// 500x500 window is meant to show the desktop. Today the window comes out with a black background
+// of alpha 1, so it stays a black square: its background is always clear.
+static void xl_trans_setBackgroundColor(NSWindow *self, SEL _cmd, NSColor *c)
+{
+	[self setOpaque:NO];
+	[self setHasShadow:NO];
+	struct objc_super sup = {self, class_getSuperclass(objc_getClass("TransWindow"))};
+	((void (*)(struct objc_super *, SEL, NSColor *))objc_msgSendSuper)(&sup, _cmd, [NSColor clearColor]);
+}
+
+static void transparent_home_window(void)
+{
+	Class c = objc_getClass("TransWindow");
+	if (c)
+		class_addMethod(c, @selector(setBackgroundColor:), (IMP)xl_trans_setBackgroundColor, "v@:@");
+}
+
 void xl_appkit_hooks(void)
 {
 	flipped_images();
@@ -917,6 +936,7 @@ void xl_appkit_hooks(void)
 	clipping_old_boxes();
 	translated_bundles();
 	fitting_home_layout();
+	transparent_home_window();
 	preloading_after_first_draw();
 	stable_line_fragments("HSExtendedTextContainer");
 	if (!class_respondsToSelector([NSNumber class], @selector(isEqualToString:)))
