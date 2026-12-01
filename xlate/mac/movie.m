@@ -638,6 +638,17 @@ static void sh_UpdateMovie(PPC *c)
 }
 static void sh_SetMoviePosterTime(PPC *c) { (void)c; }
 
+// A short sound started just before the game quits (Sol's goodbye) is cut off by the exit:
+// the process lingers until the latest short movie has had time to play.
+static double quit_wait_until;
+
+static void wait_for_short_sounds(void)
+{
+	double left = quit_wait_until - CACurrentMediaTime();
+	if (left > 0)
+		usleep((useconds_t)(left * 1e6));
+}
+
 static void sh_StartMovie(PPC *c)
 {
 	MLOG("StartMovie %08x %08x %08x %08x", A(0), A(1), A(2), A(3));
