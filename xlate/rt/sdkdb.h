@@ -7,9 +7,17 @@
 #ifndef SDKDB_H
 #define SDKDB_H
 #include <stddef.h>
-typedef struct { const char *name, *type; int variadic; } XLFuncType;
-typedef struct { const char *sel, *container, *type; int variadic; } XLMethodType;
-typedef struct { const char *name, *fields; } XLStructType;
+typedef struct {
+    const char *name, *type;
+    int variadic;
+} XLFuncType;
+typedef struct {
+    const char *sel, *container, *type;
+    int variadic;
+} XLMethodType;
+typedef struct {
+    const char *name, *fields;
+} XLStructType;
 extern const XLFuncType xl_sdk_funcs[];
 extern const XLMethodType xl_sdk_methods[];
 extern const XLStructType xl_sdk_structs[];

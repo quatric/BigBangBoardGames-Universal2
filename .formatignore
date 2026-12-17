@@ -1,0 +1,7 @@
+# Paths (directories or files) that the C formatter must leave alone.
+# Third-party, generated and Objective-C code is kept byte-for-byte.
+xlate/mac/mac.h
+xlate/mac/menu.h
+xlate/mac/qd.h
+xlate/mac/win.h
+xlate/rt/sdkdb.c
